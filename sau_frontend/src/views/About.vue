@@ -23,6 +23,8 @@
           <el-tag type="success">快手</el-tag>
           <el-tag type="warning">视频号</el-tag>
           <el-tag type="info">小红书</el-tag>
+          <el-tag type="success">微信公众号</el-tag>
+          <el-tag type="primary">X (Twitter)</el-tag>
         </div>
       </div>
 

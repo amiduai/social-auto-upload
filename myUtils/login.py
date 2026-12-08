@@ -4,6 +4,7 @@ import sqlite3
 from playwright.async_api import async_playwright
 
 from myUtils.auth import check_cookie
+from uploader.wechat_uploader.session import login_wechat_account
 from utils.base_social_media import set_init_script
 import uuid
 from pathlib import Path
@@ -315,6 +316,82 @@ async def xiaohongshu_cookie_gen(id,status_queue):
             conn.commit()
             print("✅ 用户状态已记录")
         status_queue.put("200")
+
+
+# 微信公众号登录 (type=5)
+async def wechat_cookie_gen(id, status_queue):
+    uuid_v1 = uuid.uuid1()
+    cookies_dir = Path(BASE_DIR / "cookiesFile")
+    cookies_dir.mkdir(exist_ok=True)
+    cookie_path = cookies_dir / f"{uuid_v1}.json"
+    try:
+        await login_wechat_account(cookie_path, timeout=300)
+        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO user_info (type, filePath, userName, status) VALUES (?, ?, ?, ?)",
+                (5, f"{uuid_v1}.json", id, 1),
+            )
+            conn.commit()
+            print("✅ 微信公众号用户状态已记录")
+        status_queue.put("200")
+    except Exception as e:
+        print(f"❌ 微信公众号登录失败: {e}")
+        status_queue.put("500")
+
+
+# X (Twitter) 登录 (type=6) - 使用 patchright 规避自动化标记拦截
+async def x_cookie_gen(id, status_queue):
+    from patchright.async_api import async_playwright as patchright_playwright
+
+    uuid_v1 = uuid.uuid1()
+    cookies_dir = Path(BASE_DIR / "cookiesFile")
+    cookies_dir.mkdir(exist_ok=True)
+    cookie_path = cookies_dir / f"{uuid_v1}.json"
+    try:
+        async with patchright_playwright() as playwright:
+            launch_kwargs = {
+                "headless": False,
+                "channel": "chrome",
+            }
+            if LOCAL_CHROME_PATH:
+                launch_kwargs["executable_path"] = LOCAL_CHROME_PATH
+            browser = await playwright.chromium.launch(**launch_kwargs)
+            context = await browser.new_context(viewport={"width": 1280, "height": 900})
+            page = await context.new_page()
+            await page.goto("https://x.com/i/flow/login", wait_until="domcontentloaded", timeout=30000)
+            logged_in = False
+            for _ in range(150):
+                await page.wait_for_timeout(2000)
+                try:
+                    if "x.com/home" in page.url and await page.locator(
+                        '[data-testid="tweetTextarea_0"], [data-testid="SideNav_NewTweet_Button"]'
+                    ).count() > 0:
+                        logged_in = True
+                        break
+                except Exception:
+                    pass
+            if not logged_in:
+                await context.close()
+                await browser.close()
+                status_queue.put("500")
+                return None
+            await context.storage_state(path=str(cookie_path))
+            await context.close()
+            await browser.close()
+
+        with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO user_info (type, filePath, userName, status) VALUES (?, ?, ?, ?)",
+                (6, f"{uuid_v1}.json", id, 1),
+            )
+            conn.commit()
+            print("✅ X 用户状态已记录")
+        status_queue.put("200")
+    except Exception as e:
+        print(f"❌ X 登录失败: {e}")
+        status_queue.put("500")
 
 # a = asyncio.run(xiaohongshu_cookie_gen(4,None))
 # print(a)

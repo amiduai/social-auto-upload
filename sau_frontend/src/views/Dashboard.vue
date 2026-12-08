@@ -53,6 +53,12 @@
                 <el-tooltip content="小红书账号" placement="top">
                   <el-tag size="small" type="info">{{ platformStats.xiaohongshu }}</el-tag>
                 </el-tooltip>
+                <el-tooltip content="微信公众号账号" placement="top">
+                  <el-tag size="small" type="success">{{ platformStats.wechat }}</el-tag>
+                </el-tooltip>
+                <el-tooltip content="X (Twitter) 账号" placement="top">
+                  <el-tag size="small" type="primary">{{ platformStats.x }}</el-tag>
+                </el-tooltip>
               </div>
             </div>
           </el-card>
@@ -194,9 +200,11 @@ const platformStats = computed(() => {
   const douyin = accounts.filter(a => a.platform === '抖音').length
   const channels = accounts.filter(a => a.platform === '视频号').length
   const xiaohongshu = accounts.filter(a => a.platform === '小红书').length
+  const wechat = accounts.filter(a => a.platform === '微信公众号').length
+  const x = accounts.filter(a => a.platform === 'X (Twitter)').length
   // 统计有账号的平台数量
-  const total = [kuaishou, douyin, channels, xiaohongshu].filter(n => n > 0).length
-  return { total, kuaishou, douyin, channels, xiaohongshu }
+  const total = [kuaishou, douyin, channels, xiaohongshu, wechat, x].filter(n => n > 0).length
+  return { total, kuaishou, douyin, channels, xiaohongshu, wechat, x }
 })
 
 // 素材统计数据 - 从真实数据计算

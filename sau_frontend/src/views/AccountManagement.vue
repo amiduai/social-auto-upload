@@ -39,6 +39,9 @@
                     <el-tag
                       :type="getPlatformTagType(scope.row.platform)"
                       effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
                     >
                       {{ scope.row.platform }}
                     </el-tag>
@@ -59,8 +62,9 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作">
+                <el-table-column label="操作" min-width="360">
                   <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
                     <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
                     <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
@@ -109,6 +113,9 @@
                     <el-tag
                       :type="getPlatformTagType(scope.row.platform)"
                       effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
                     >
                       {{ scope.row.platform }}
                     </el-tag>
@@ -129,8 +136,9 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作">
+                <el-table-column label="操作" min-width="360">
                   <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
                     <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
                     <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
@@ -179,6 +187,9 @@
                     <el-tag
                       :type="getPlatformTagType(scope.row.platform)"
                       effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
                     >
                       {{ scope.row.platform }}
                     </el-tag>
@@ -199,8 +210,9 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作">
+                <el-table-column label="操作" min-width="360">
                   <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
                     <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
                     <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
@@ -249,6 +261,9 @@
                     <el-tag
                       :type="getPlatformTagType(scope.row.platform)"
                       effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
                     >
                       {{ scope.row.platform }}
                     </el-tag>
@@ -269,8 +284,9 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作">
+                <el-table-column label="操作" min-width="360">
                   <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
                     <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
                     <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
@@ -319,6 +335,9 @@
                     <el-tag
                       :type="getPlatformTagType(scope.row.platform)"
                       effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
                     >
                       {{ scope.row.platform }}
                     </el-tag>
@@ -339,8 +358,9 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作">
+                <el-table-column label="操作" min-width="360">
                   <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
                     <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
                     <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
@@ -352,6 +372,154 @@
             
             <div v-else class="empty-data">
               <el-empty description="暂无小红书账号数据" />
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="微信公众号" name="wechat">
+          <div class="account-list-container">
+            <div class="account-search">
+              <el-input
+                v-model="searchKeyword"
+                placeholder="输入名称或账号搜索"
+                prefix-icon="Search"
+                clearable
+                @clear="handleSearch"
+                @input="handleSearch"
+              />
+              <div class="action-buttons">
+                <el-button type="primary" @click="handleAddAccount">添加账号</el-button>
+                <el-button type="info" @click="fetchAccounts" :loading="false">
+                  <el-icon :class="{ 'is-loading': appStore.isAccountRefreshing }"><Refresh /></el-icon>
+                  <span v-if="appStore.isAccountRefreshing">刷新中</span>
+                </el-button>
+              </div>
+            </div>
+
+            <div v-if="filteredWechatAccounts.length > 0" class="account-list">
+              <el-table :data="filteredWechatAccounts" style="width: 100%">
+                <el-table-column label="头像" width="80">
+                  <template #default="scope">
+                    <el-avatar :src="getDefaultAvatar(scope.row.name)" :size="40" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="name" label="名称" width="180" />
+                <el-table-column prop="platform" label="平台">
+                  <template #default="scope">
+                    <el-tag
+                      :type="getPlatformTagType(scope.row.platform)"
+                      effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
+                    >
+                      {{ scope.row.platform }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="status" label="状态">
+                  <template #default="scope">
+                    <el-tag
+                      :type="getStatusTagType(scope.row.status)"
+                      effect="plain"
+                      :class="{'clickable-status': isStatusClickable(scope.row.status)}"
+                      @click="handleStatusClick(scope.row)"
+                    >
+                      <el-icon :class="scope.row.status === '验证中' ? 'is-loading' : ''" v-if="scope.row.status === '验证中'">
+                        <Loading />
+                      </el-icon>
+                      {{ scope.row.status }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" min-width="360">
+                  <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
+                    <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
+                    <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
+                    <el-button size="small" type="danger" @click="handleDelete(scope.row)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+
+            <div v-else class="empty-data">
+              <el-empty description="暂无微信公众号账号数据" />
+            </div>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="X (Twitter)" name="x">
+          <div class="account-list-container">
+            <div class="account-search">
+              <el-input
+                v-model="searchKeyword"
+                placeholder="输入名称或账号搜索"
+                prefix-icon="Search"
+                clearable
+                @clear="handleSearch"
+                @input="handleSearch"
+              />
+              <div class="action-buttons">
+                <el-button type="primary" @click="handleAddAccount">添加账号</el-button>
+                <el-button type="info" @click="fetchAccounts" :loading="false">
+                  <el-icon :class="{ 'is-loading': appStore.isAccountRefreshing }"><Refresh /></el-icon>
+                  <span v-if="appStore.isAccountRefreshing">刷新中</span>
+                </el-button>
+              </div>
+            </div>
+
+            <div v-if="filteredXAccounts.length > 0" class="account-list">
+              <el-table :data="filteredXAccounts" style="width: 100%">
+                <el-table-column label="头像" width="80">
+                  <template #default="scope">
+                    <el-avatar :src="getDefaultAvatar(scope.row.name)" :size="40" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="name" label="名称" width="180" />
+                <el-table-column prop="platform" label="平台">
+                  <template #default="scope">
+                    <el-tag
+                      :type="getPlatformTagType(scope.row.platform)"
+                      effect="plain"
+                      style="cursor: pointer"
+                      title="点击直达该平台网页后台"
+                      @click="openPlatformUrl(scope.row.platform)"
+                    >
+                      {{ scope.row.platform }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="status" label="状态">
+                  <template #default="scope">
+                    <el-tag
+                      :type="getStatusTagType(scope.row.status)"
+                      effect="plain"
+                      :class="{'clickable-status': isStatusClickable(scope.row.status)}"
+                      @click="handleStatusClick(scope.row)"
+                    >
+                      <el-icon :class="scope.row.status === '验证中' ? 'is-loading' : ''" v-if="scope.row.status === '验证中'">
+                        <Loading />
+                      </el-icon>
+                      {{ scope.row.status }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" min-width="360">
+                  <template #default="scope">
+                    <el-button size="small" type="success" @click="handleOpenStudio(scope.row)">打开后台</el-button>
+                    <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button size="small" type="primary" :icon="Download" @click="handleDownloadCookie(scope.row)">下载Cookie</el-button>
+                    <el-button size="small" type="info" :icon="Upload" @click="handleUploadCookie(scope.row)">上传Cookie</el-button>
+                    <el-button size="small" type="danger" @click="handleDelete(scope.row)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+
+            <div v-else class="empty-data">
+              <el-empty description="暂无 X (Twitter) 账号数据" />
             </div>
           </div>
         </el-tab-pane>
@@ -379,6 +547,8 @@
             <el-option label="抖音" value="抖音" />
             <el-option label="视频号" value="视频号" />
             <el-option label="小红书" value="小红书" />
+            <el-option label="微信公众号" value="微信公众号" />
+            <el-option label="X (Twitter)" value="X (Twitter)" />
           </el-select>
         </el-form-item>
         <el-form-item label="名称" prop="name">
@@ -522,7 +692,9 @@ const getPlatformTagType = (platform) => {
     '快手': 'success',
     '抖音': 'danger',
     '视频号': 'warning',
-    '小红书': 'info'
+    '小红书': 'info',
+    '微信公众号': 'success',
+    'X (Twitter)': 'primary'
   }
   return typeMap[platform] || 'info'
 }
@@ -576,6 +748,14 @@ const filteredXiaohongshuAccounts = computed(() => {
   return filteredAccounts.value.filter(account => account.platform === '小红书')
 })
 
+const filteredWechatAccounts = computed(() => {
+  return filteredAccounts.value.filter(account => account.platform === '微信公众号')
+})
+
+const filteredXAccounts = computed(() => {
+  return filteredAccounts.value.filter(account => account.platform === 'X (Twitter)')
+})
+
 // 搜索处理
 const handleSearch = () => {
   // 搜索逻辑已通过计算属性实现
@@ -622,6 +802,35 @@ const handleAddAccount = () => {
 }
 
 // 编辑账号
+const PLATFORM_URLS = {
+  '小红书': 'https://creator.xiaohongshu.com/new/home',
+  '视频号': 'https://channels.weixin.qq.com/platform',
+  '抖音': 'https://creator.douyin.com/creator-micro/home',
+  '快手': 'https://cp.kuaishou.com/profile',
+  '微信公众号': 'https://mp.weixin.qq.com/',
+  'X (Twitter)': 'https://x.com/home'
+}
+
+// 当前浏览器新标签页直达平台后台
+const openPlatformUrl = (platform) => {
+  const url = PLATFORM_URLS[platform]
+  if (url) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
+
+// 带该账号专属 Cookie 一键打开创作者后台（多账号隔离不串号）
+const handleOpenStudio = async (row) => {
+  try {
+    ElMessage.info(`正在带登录态打开 ${row.name} 后台...`)
+    await http.post('/openAccount', { id: row.id })
+  } catch (error) {
+    console.error('打开后台失败:', error)
+    ElMessage.error('打开后台失败，已尝试直接打开官网')
+    openPlatformUrl(row.platform)
+  }
+}
+
 const handleEdit = (row) => {
   dialogType.value = 'edit'
   Object.assign(accountForm, {
@@ -786,7 +995,9 @@ const connectSSE = (platform, name) => {
     '小红书': '1',
     '视频号': '2',
     '抖音': '3',
-    '快手': '4'
+    '快手': '4',
+    '微信公众号': '5',
+    'X (Twitter)': '6'
   }
 
   const type = platformTypeMap[platform] || '1'
@@ -884,7 +1095,9 @@ const submitAccountForm = () => {
             '小红书': 1,
             '视频号': 2,
             '抖音': 3,
-            '快手': 4
+            '快手': 4,
+            '微信公众号': 5,
+            'X (Twitter)': 6
           };
           const type = platformTypeMap[accountForm.platform] || 1;
 

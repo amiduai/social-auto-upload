@@ -38,9 +38,11 @@ def browser_launch_kwargs(headless: bool) -> dict:
 # 后台首页右上角账号昵称；多个候选避免小程序/多账号后台的容器差异。
 NICKNAME_SELECTORS = (
     ".weui-desktop-account__nickname",
+    ".weui-desktop-account__name",
     ".account_nickname",
     "#account_nickname",
     ".weui-desktop-dropdown__button .weui-desktop-account__nickname",
+    ".weui-desktop-account__info .weui-desktop-account__nickname",
 )
 
 
@@ -59,21 +61,51 @@ def wechat_token_from_url(url: str) -> str | None:
 
 async def read_wechat_identity(page: Page) -> dict:
     """读取后台当前账号昵称，作为本地会话绑定信息。"""
-    for selector in NICKNAME_SELECTORS:
-        locator = page.locator(selector)
-        if await locator.count() < 1:
-            continue
+    try:
+        await page.wait_for_load_state("domcontentloaded", timeout=10000)
+    except Exception:
+        pass
+
+    for _ in range(15):
+        for selector in NICKNAME_SELECTORS:
+            locator = page.locator(selector)
+            if await locator.count() < 1:
+                continue
+            try:
+                name = (await locator.first.inner_text(timeout=1500)).strip()
+            except Exception:
+                continue
+            if name:
+                return {"nickname": name}
+
+        # 尝试从微信公众号后台全局 JS 对象读取昵称
         try:
-            name = (await locator.first.inner_text(timeout=3000)).strip()
+            js_name = await page.evaluate(
+                """() => {
+                    const cands = [
+                        window.wx && window.wx.data && window.wx.data.nick_name,
+                        window.cgiData && window.cgiData.nick_name,
+                        window.wx && window.wx.commonData && window.wx.commonData.data && window.wx.commonData.data.nick_name,
+                    ];
+                    return (cands.find(v => typeof v === 'string' && v.trim()) || '').trim();
+                }"""
+            )
+            if js_name:
+                return {"nickname": js_name}
         except Exception:
-            continue
-        if name:
-            return {"nickname": name}
-    # 部分后台把昵称放在 title 里，例如「公众号后台 - 昵称」。
-    title = (await page.title()).strip()
-    match = re.search(r"后台\s*[-－—]\s*(.+)$", title)
-    if match and match.group(1).strip():
-        return {"nickname": match.group(1).strip()}
+            pass
+
+        # 部分后台把昵称放在 title 里，例如「公众号后台 - 昵称」。
+        title = (await page.title()).strip()
+        match = re.search(r"后台\s*[-－—]\s*(.+)$", title)
+        if match and match.group(1).strip():
+            return {"nickname": match.group(1).strip()}
+
+        await page.wait_for_timeout(1000)
+
+    # 已成功跳转带有效 token 的后台首页时，避免因页面改版丢弃有效会话
+    if wechat_token_from_url(page.url) is not None:
+        return {"nickname": "wechat-mp"}
     raise RuntimeError("微信公众号后台没有可读取的账号昵称，无法绑定当前会话")
 
 

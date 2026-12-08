@@ -305,12 +305,33 @@
             />
           </div>
 
-          <!-- 草稿选项 (仅在视频号可见) -->
-          <div v-if="tab.selectedPlatform === 2" class="draft-section">
+          <!-- 草稿选项 (视频号 / 微信公众号可见) -->
+          <div v-if="tab.selectedPlatform === 2 || tab.selectedPlatform === 5" class="draft-section">
             <el-checkbox
               v-model="tab.isDraft"
-              label="视频号仅保存草稿(用手机发布)"
+              :label="tab.selectedPlatform === 5 ? '公众号仅预填检查/存草稿（不直接群发）' : '视频号仅保存草稿(用手机发布)'"
               class="draft-checkbox"
+            />
+          </div>
+
+          <!-- 正文与摘要（微信公众号 / X 可见） -->
+          <div v-if="tab.selectedPlatform === 5 || tab.selectedPlatform === 6" class="title-section">
+            <h3>{{ tab.selectedPlatform === 5 ? '正文内容（支持 Markdown）' : '推文正文（可留空直接用标题）' }}</h3>
+            <el-input
+              v-model="tab.content"
+              type="textarea"
+              :rows="tab.selectedPlatform === 5 ? 8 : 4"
+              :placeholder="tab.selectedPlatform === 5 ? '请输入公众号正文（支持 Markdown），素材可选传封面图' : '请输入 X 推文正文（视频/图片素材可选）'"
+              class="title-input"
+            />
+            <el-input
+              v-if="tab.selectedPlatform === 5"
+              v-model="tab.digest"
+              type="text"
+              placeholder="可选：公众号文章摘要（最多 120 字）"
+              maxlength="120"
+              show-word-limit
+              style="margin-top: 10px"
             />
           </div>
 
@@ -534,7 +555,9 @@ const platforms = [
   { key: 3, name: '抖音' },
   { key: 4, name: '快手' },
   { key: 2, name: '视频号' },
-  { key: 1, name: '小红书' }
+  { key: 1, name: '小红书' },
+  { key: 5, name: '微信公众号' },
+  { key: 6, name: 'X (Twitter)' }
 ]
 
 const defaultTabInit = {
@@ -545,6 +568,8 @@ const defaultTabInit = {
   selectedAccounts: [], // 选中的账号ID列表
   selectedPlatform: 1, // 选中的平台（单选）
   title: '',
+  content: '', // 公众号正文 / X 推文正文
+  digest: '', // 公众号摘要
   productLink: '', // 商品链接
   productTitle: '', // 商品名称
   selectedTopics: [], // 话题列表（不带#号）
@@ -587,7 +612,9 @@ const availableAccounts = computed(() => {
     3: '抖音',
     2: '视频号',
     1: '小红书',
-    4: '快手'
+    4: '快手',
+    5: '微信公众号',
+    6: 'X (Twitter)'
   }
   const currentPlatform = currentTab.value ? platformMap[currentTab.value.selectedPlatform] : null
   return currentPlatform ? accountStore.accounts.filter(acc => acc.platform === currentPlatform) : []
@@ -767,16 +794,16 @@ const confirmPublish = async (tab) => {
 
   tab.publishing = true // 设置发布状态为进行中
 
-  // 数据验证
-  if (tab.fileList.length === 0) {
+  // 数据验证（公众号 type=5 与 X type=6 支持纯文字/图文，不强制上传视频）
+  if (tab.fileList.length === 0 && tab.selectedPlatform !== 5 && tab.selectedPlatform !== 6) {
     ElMessage.error('请先上传视频文件')
     tab.publishing = false
     throw new Error('请先上传视频文件')
   }
-  if (!tab.title.trim()) {
-    ElMessage.error('请输入标题')
+  if (!tab.title.trim() && !(tab.content || '').trim()) {
+    ElMessage.error('请输入标题或正文')
     tab.publishing = false
-    throw new Error('请输入标题')
+    throw new Error('请输入标题或正文')
   }
   if (!tab.selectedPlatform) {
     ElMessage.error('请选择发布平台')
@@ -793,6 +820,8 @@ const confirmPublish = async (tab) => {
   const publishData = {
     type: tab.selectedPlatform,
     title: tab.title,
+    content: tab.content || '',
+    digest: tab.digest || '',
     tags: tab.selectedTopics, // 不带#号的话题列表
     fileList: tab.fileList.map(file => file.path), // 只发送文件路径
     accountList: tab.selectedAccounts.map(accountId => {
@@ -820,6 +849,8 @@ const confirmPublish = async (tab) => {
     tab.fileList = []
     tab.displayFileList = []
     tab.title = ''
+    tab.content = ''
+    tab.digest = ''
     tab.selectedTopics = []
     tab.selectedAccounts = []
     tab.scheduleEnabled = false

@@ -10,9 +10,23 @@ from flask_cors import CORS
 from myUtils.auth import check_cookie
 from flask import Flask, request, jsonify, Response, render_template, send_from_directory
 from werkzeug.utils import secure_filename
-from conf import BASE_DIR
-from myUtils.login import get_tencent_cookie, douyin_cookie_gen, get_ks_cookie, xiaohongshu_cookie_gen
-from myUtils.postVideo import post_video_tencent, post_video_DouYin, post_video_ks, post_video_xhs
+from conf import BASE_DIR, LOCAL_CHROME_PATH
+from myUtils.login import (
+    get_tencent_cookie,
+    douyin_cookie_gen,
+    get_ks_cookie,
+    xiaohongshu_cookie_gen,
+    wechat_cookie_gen,
+    x_cookie_gen,
+)
+from myUtils.postVideo import (
+    post_video_tencent,
+    post_video_DouYin,
+    post_video_ks,
+    post_video_xhs,
+    post_article_wechat,
+    post_to_x,
+)
 
 active_queues = {}
 app = Flask(__name__)
@@ -238,25 +252,123 @@ async def getValidAccounts():
         print("\n📋 当前数据表内容：")
         for row in rows:
             print(row)
-        for row in rows_list:
-            flag = await check_cookie(row[1],row[2])
-            if not flag:
-                row[4] = 0
-                cursor.execute('''
-                UPDATE user_info 
-                SET status = ? 
-                WHERE id = ?
-                ''', (0,row[0]))
-                conn.commit()
-                print("✅ 用户状态已更新")
-        for row in rows:
-            print(row)
+
+        async def _safe_check(r):
+            try:
+                return await check_cookie(r[1], r[2])
+            except Exception as e:
+                print(f"校验账号 {r[3]} 出错: {e}")
+                return False
+
+        flags = await asyncio.gather(*[_safe_check(row) for row in rows_list])
+        for row, flag in zip(rows_list, flags):
+            new_status = 1 if flag else 0
+            if row[4] != new_status:
+                row[4] = new_status
+                cursor.execute(
+                    "UPDATE user_info SET status = ? WHERE id = ?",
+                    (new_status, row[0]),
+                )
+        conn.commit()
         return jsonify(
                         {
                             "code": 200,
                             "msg": None,
                             "data": rows_list
                         }),200
+
+
+PLATFORM_STUDIO_URLS = {
+    1: "https://creator.xiaohongshu.com/new/home",
+    2: "https://channels.weixin.qq.com/platform",
+    3: "https://creator.douyin.com/creator-micro/home",
+    4: "https://cp.kuaishou.com/profile",
+    5: "https://mp.weixin.qq.com/",
+    6: "https://x.com/home",
+}
+
+
+async def _launch_account_studio(platform_type: int, cookie_path: Path):
+    from patchright.async_api import async_playwright as patchright_playwright
+
+    target_url = PLATFORM_STUDIO_URLS.get(platform_type, "https://creator.xiaohongshu.com/new/home")
+    launch_kwargs = {
+        "headless": False,
+        "channel": "chrome",
+    }
+    if LOCAL_CHROME_PATH:
+        launch_kwargs["executable_path"] = LOCAL_CHROME_PATH
+
+    async with patchright_playwright() as p:
+        browser = await p.chromium.launch(**launch_kwargs)
+        ctx_kwargs = {"viewport": {"width": 1360, "height": 900}}
+        if cookie_path.exists():
+            ctx_kwargs["storage_state"] = str(cookie_path)
+        context = await browser.new_context(**ctx_kwargs)
+        page = await context.new_page()
+        await page.goto(target_url, wait_until="domcontentloaded", timeout=30000)
+
+        done = asyncio.Event()
+        browser.on("disconnected", lambda: done.set())
+        context.on("close", lambda: done.set())
+
+        async def _watch_pages():
+            while not done.is_set():
+                await asyncio.sleep(1.5)
+                try:
+                    if len(context.pages) == 0:
+                        done.set()
+                        break
+                    if cookie_path.parent.exists():
+                        await context.storage_state(path=str(cookie_path))
+                except Exception:
+                    done.set()
+                    break
+
+        watcher = asyncio.create_task(_watch_pages())
+        await done.wait()
+        watcher.cancel()
+        try:
+            await browser.close()
+        except Exception:
+            pass
+
+
+@app.route("/openAccount", methods=['POST'])
+def open_account():
+    data = request.get_json() or {}
+    account_id = data.get("id")
+    if not account_id:
+        return jsonify({"code": 400, "msg": "缺少账号 ID", "data": None}), 400
+
+    with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM user_info WHERE id = ?", (account_id,))
+        row = cursor.fetchone()
+
+    if not row:
+        return jsonify({"code": 404, "msg": "账号不存在", "data": None}), 404
+
+    platform_type = int(row["type"])
+    cookie_path = Path(BASE_DIR / "cookiesFile" / row["filePath"]).resolve()
+
+    def _runner():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_until_complete(_launch_account_studio(platform_type, cookie_path))
+        except Exception as e:
+            print(f"打开账号后台出错: {e}")
+        finally:
+            loop.close()
+
+    threading.Thread(target=_runner, daemon=True).start()
+    return jsonify({
+        "code": 200,
+        "msg": f"正在打开 {row['userName']} 创作者后台",
+        "data": {"url": PLATFORM_STUDIO_URLS.get(platform_type, "")},
+    }), 200
 
 @app.route('/deleteFile', methods=['GET'])
 def delete_file():
@@ -427,20 +539,22 @@ def postVideo():
     productTitle = data.get('productTitle', '')
     thumbnail_path = data.get('thumbnail', '')
     is_draft = data.get('isDraft', False)  # 新增参数：是否保存为草稿
+    content = data.get('content', '')
+    digest = data.get('digest', '')
 
     videos_per_day = data.get('videosPerDay')
     daily_times = data.get('dailyTimes')
     start_days = data.get('startDays')
 
-    # 参数校验
-    if not file_list:
+    # 参数校验（公众号 type=5 和 X type=6 支持纯图文/纯文字发布，不强制上传视频）
+    if not file_list and type not in (5, 6):
         return jsonify({"code": 400, "msg": "文件列表不能为空", "data": None}), 400
     if not account_list:
         return jsonify({"code": 400, "msg": "账号列表不能为空", "data": None}), 400
     if not type:
         return jsonify({"code": 400, "msg": "平台类型不能为空", "data": None}), 400
-    if not title:
-        return jsonify({"code": 400, "msg": "标题不能为空", "data": None}), 400
+    if not title and not content:
+        return jsonify({"code": 400, "msg": "标题或正文不能为空", "data": None}), 400
 
     # 打印获取到的数据（仅作为示例）
     print("File List:", file_list)
@@ -460,6 +574,10 @@ def postVideo():
             case 4:
                 post_video_ks(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
                           start_days)
+            case 5:
+                post_article_wechat(title, content, file_list, account_list, category, is_draft, digest)
+            case 6:
+                post_to_x(title, content, file_list, tags, account_list)
             case _:
                 return jsonify({"code": 400, "msg": f"不支持的平台类型: {type}", "data": None}), 400
 
@@ -536,6 +654,8 @@ def postVideoBatch():
         productLink = data.get('productLink', '')
         productTitle = data.get('productTitle', '')
         is_draft = data.get('isDraft', False)
+        content = data.get('content', '')
+        digest = data.get('digest', '')
 
         videos_per_day = data.get('videosPerDay')
         daily_times = data.get('dailyTimes')
@@ -556,6 +676,10 @@ def postVideoBatch():
             case 4:
                 post_video_ks(title, file_list, tags, account_list, category, enableTimer, videos_per_day, daily_times,
                           start_days)
+            case 5:
+                post_article_wechat(title, content, file_list, account_list, category, is_draft, digest)
+            case 6:
+                post_to_x(title, content, file_list, tags, account_list)
     # 返回响应给客户端
     return jsonify(
         {
@@ -707,6 +831,16 @@ def run_async_function(type,id,status_queue):
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             loop.run_until_complete(get_ks_cookie(id,status_queue))
+            loop.close()
+        case '5':
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(wechat_cookie_gen(id, status_queue))
+            loop.close()
+        case '6':
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(x_cookie_gen(id, status_queue))
             loop.close()
 
 # SSE 流生成器函数
